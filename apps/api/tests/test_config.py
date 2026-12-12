@@ -1,0 +1,20 @@
+from nexus_iq.core.config import Settings
+
+
+def test_cors_origins_are_trimmed() -> None:
+    settings = Settings(frontend_origins="http://localhost:5173, https://example.com ")
+    assert settings.cors_origins == ["http://localhost:5173", "https://example.com"]
+
+
+def test_postgres_url_uses_psycopg_driver() -> None:
+    settings = Settings(database_url="postgresql://user:pass@host/db")
+    assert settings.sqlalchemy_database_url == "postgresql+psycopg://user:pass@host/db"
+
+
+def test_migration_url_is_separate_from_runtime_url() -> None:
+    settings = Settings(
+        database_url="postgresql://runtime:secret@host/db",
+        migration_database_url="postgresql://owner:secret@host/db",
+    )
+    assert settings.sqlalchemy_database_url.startswith("postgresql+psycopg://runtime:")
+    assert settings.sqlalchemy_migration_url.startswith("postgresql+psycopg://owner:")

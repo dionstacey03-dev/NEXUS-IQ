@@ -1,0 +1,31 @@
+{
+  "name": "nexus-iq-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "test": "node --test src/*.test.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@neon/auth": "^0.8.2",
+    "lucide-react": "0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "recharts": "2.15.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.4.6"
+  },
+  "allowScripts": {
+    "esbuild@0.24.0": true
+  }
+}
