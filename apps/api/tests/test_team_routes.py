@@ -66,7 +66,7 @@ def test_direct_user_id_membership_addition_is_disabled() -> None:
         f"/api/v1/organizations/{uuid4()}/members",
         json={"user_id": str(uuid4()), "role": "member"},
     )
-    assert response.status_code == 410
+    assert response.status_code == 405
 
 
 def test_invitation_schema_normalizes_email_and_rejects_owner_role() -> None:
