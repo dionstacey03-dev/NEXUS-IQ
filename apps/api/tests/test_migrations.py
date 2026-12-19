@@ -67,3 +67,9 @@ def test_organizations_read_policy_joins_membership_to_outer_organization(monkey
     assert "m.organization_id = organizations.id" in create_policy
     assert "m.auth_user_id = NULLIF(current_setting('app.current_user_id', true), '')::uuid" in create_policy
     assert "m.organization_id = m.id" not in create_policy
+
+
+def test_organizations_read_migration_revision_fits_alembic_version_column() -> None:
+    migration = _load_organizations_read_migration()
+    assert len(migration.revision) <= 32
+    assert migration.down_revision == "0007_member_delete_policy"
