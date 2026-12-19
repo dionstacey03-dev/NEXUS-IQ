@@ -104,3 +104,27 @@ def test_configured_issuer_and_audience_are_enforced(monkeypatch: pytest.MonkeyP
     with pytest.raises(Exception) as error:
         security.verify_access_token(wrong_audience)
     assert getattr(error.value, "status_code", None) == 401
+
+
+class UnavailableJwksClient:
+    def get_signing_key_from_jwt(self, token: str) -> FakeSigningKey:
+        from jwt.exceptions import PyJWKClientConnectionError
+
+        raise PyJWKClientConnectionError("JWKS endpoint is temporarily unavailable")
+
+
+def test_jwks_outage_returns_service_unavailable_not_invalid_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        security,
+        "get_settings",
+        lambda: Settings(auth_jwks_url="https://auth.example.test/jwks"),
+    )
+    monkeypatch.setattr(security, "get_jwks_client", lambda: UnavailableJwksClient())
+
+    with pytest.raises(Exception) as error:
+        security.verify_access_token("well-formed-but-key-service-is-down")
+
+    assert getattr(error.value, "status_code", None) == 503
+    assert getattr(error.value, "detail", None) == "Authentication key service is temporarily unavailable"
