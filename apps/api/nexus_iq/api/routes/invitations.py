@@ -102,9 +102,9 @@ def create_workspace_invitation(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    manager_role = _member_manager(session, user, organization_id)
     if not user.email_verified:
         raise HTTPException(status_code=403, detail="Verify your Neon Auth email before inviting teammates.")
+    manager_role = _member_manager(session, user, organization_id)
     if payload.role == "admin" and manager_role != "owner":
         raise HTTPException(status_code=403, detail="Only the workspace owner can invite an admin")
     if user.email and normalize_invitation_email(user.email) == payload.email:
