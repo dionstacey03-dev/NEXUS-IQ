@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -124,7 +124,7 @@ def create_workspace_invitation(
     )
     _workspace_capacity(session, organization_id)
     token, token_hash = create_invitation_token()
-    expires_at = datetime.now(timezone.utc) + timedelta(days=INVITATION_LIFETIME_DAYS)
+    expires_at = datetime.now(UTC) + timedelta(days=INVITATION_LIFETIME_DAYS)
     try:
         row = session.execute(
             text("""
