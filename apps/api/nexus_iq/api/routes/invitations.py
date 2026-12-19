@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from nexus_iq.api.routes.organizations import _member_manager
 from nexus_iq.core.config import get_settings
 from nexus_iq.core.database import set_invitation_email_context, set_tenant_context
 from nexus_iq.core.security import CurrentUser, get_current_user
+from nexus_iq.services.email import EmailDeliveryError, send_workspace_invitation
 from nexus_iq.services.entitlements import enforce_member_limit
 from nexus_iq.services.invitations import (
     create_invitation_token,
@@ -22,6 +24,7 @@ from nexus_iq.services.invitations import (
 
 router = APIRouter(prefix="/organizations", tags=["workspace invitations"])
 INVITATION_LIFETIME_DAYS = 7
+logger = logging.getLogger(__name__)
 
 
 class WorkspaceInvitationCreate(BaseModel):
@@ -149,15 +152,41 @@ def create_workspace_invitation(
             status_code=409,
             detail="A pending invitation already exists for this email address.",
         ) from None
-    origin = get_settings().cors_origins[0].rstrip("/")
+    settings = get_settings()
+    origin = (settings.frontend_url or settings.cors_origins[0]).rstrip("/")
+    invitation_url = f"{origin}/?invite={token}"
+    delivery = "share_link"
+    message = "Copy and share the secure invitation link with the invited person."
+    if settings.email_delivery_enabled:
+        organization_name = session.execute(
+            text("SELECT name FROM organizations WHERE id=:org"),
+            {"org": str(organization_id)},
+        ).scalar_one_or_none() or "your workspace"
+        try:
+            send_workspace_invitation(
+                api_key=settings.resend_api_key or "",
+                from_email=settings.email_from or "",
+                to_email=row["invited_email"],
+                organization_name=organization_name,
+                role=row["role"],
+                invitation_url=invitation_url,
+                expires_at=row["expires_at"].isoformat(),
+                idempotency_key=f"workspace-invite/{row['id']}",
+                reply_to=settings.email_reply_to,
+            )
+            delivery = "sent"
+            message = "The invitation email was sent successfully."
+        except EmailDeliveryError:
+            logger.warning("Workspace invitation email delivery failed for invitation %s", row["id"])
+            message = "Email delivery failed. Copy and share the secure invitation link instead."
     return {
         "id": str(row["id"]),
         "email": row["invited_email"],
         "role": row["role"],
         "expires_at": row["expires_at"].isoformat(),
-        "invitation_url": f"{origin}/?invite={token}",
-        "delivery": "share_link",
-        "message": "Copy and share this secure invitation link with the invited person.",
+        "invitation_url": invitation_url,
+        "delivery": delivery,
+        "message": message,
     }
 
 

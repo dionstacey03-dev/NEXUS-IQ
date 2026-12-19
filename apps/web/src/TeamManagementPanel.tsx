@@ -55,11 +55,11 @@ export function TeamManagementPanel({ organizationId, role }: { organizationId: 
       const result = await request("/invitations", {
         method: "POST",
         body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
-      }) as { invitation_url: string; email: string };
+      }) as { invitation_url: string; email: string; delivery: "sent" | "share_link"; message: string };
       setCreatedInviteUrl(result.invitation_url);
       setInviteEmail("");
       setInviteRole("member");
-      setNotice("Invitation created. Copy the secure link and share it with the invited person.");
+      setNotice(result.delivery === "sent" ? "Invitation email sent. You can also copy the link as a backup." : result.message);
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to create invitation"); }
     finally { setBusy(false); }
@@ -122,7 +122,7 @@ export function TeamManagementPanel({ organizationId, role }: { organizationId: 
     </div>}
     {canManage && <form className="panel crm-form" onSubmit={inviteMember}>
       <h3><Mail size={17}/> Invite a teammate</h3>
-      <p className="module-description">Create a secure, one-time invitation link for an email address. Share it with the recipient; automatic email delivery is not configured yet.</p>
+      <p className="module-description">Send a secure, one-time invitation to the recipient by email. If email delivery is not configured or temporarily unavailable, you can copy and share the invitation link.</p>
       <div className="planner-fields">
         <input type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="teammate@example.com" maxLength={254}/>
         <select aria-label="Invitation role" value={inviteRole} onChange={e => setInviteRole(e.target.value as "member" | "analyst" | "admin")}>
@@ -130,7 +130,7 @@ export function TeamManagementPanel({ organizationId, role }: { organizationId: 
           <option value="analyst">Analyst — read-only</option>
           {role === "owner" && <option value="admin">Admin — workspace management</option>}
         </select>
-        <button className="primary" disabled={busy || !inviteEmail.trim() || atLimit}><UserPlus size={15}/>{busy ? "Creating…" : "Create invitation"}</button>
+        <button className="primary" disabled={busy || !inviteEmail.trim() || atLimit}><UserPlus size={15}/>{busy ? "Sending…" : "Send invitation"}</button>
       </div>
       {createdInviteUrl && <div className="planner-fields">
         <input aria-label="Invitation link" readOnly value={createdInviteUrl}/>
