@@ -37,7 +37,7 @@ The workspace owner counts toward the member quota. The API enforces quotas when
 - **Member** — CRM, campaign and content work.
 - **Analyst** — read-only analytics access.
 
-Role checks are enforced in the API for supported write operations. The team screen creates one-time invitation links tied to normalized email addresses. The API accepts invitations only when the signed Neon Auth JWT contains the matching `emailVerified: true` claim. Automatic SMTP delivery is not yet configured, so workspace admins copy and share invitation links manually.
+Role checks are enforced in the API for supported write operations. The team screen sends one-time invitation emails through Resend when `RESEND_API_KEY`, `EMAIL_FROM` and `FRONTEND_URL` are configured. Links are tied to normalized email addresses, expire after seven days and can be revoked. The API accepts invitations only when the signed Neon Auth JWT contains the matching `emailVerified: true` claim. If email delivery is unavailable, the admin receives a secure link to share manually.
 
 ## Technology stack
 
@@ -82,7 +82,7 @@ The backend environment file supports:
 - `MIGRATION_DATABASE_URL` — migration-only connection; never expose it to the browser.
 - `AUTH_JWKS_URL` — Neon Auth JWKS endpoint.
 - `AUTH_ISSUER` and `AUTH_AUDIENCE` — set to verified token claims before production.
-- `FRONTEND_ORIGINS` — allowed local frontend origins.
+- `FRONTEND_ORIGINS` — allowed frontend origins for CORS.\n- `RESEND_API_KEY` — server-only Resend API key for transactional invitations.\n- `EMAIL_FROM` — sender address on a domain verified in Resend.\n- `EMAIL_REPLY_TO` — optional reply-to address.\n- `FRONTEND_URL` — public frontend URL used in invitation links.
 
 The frontend environment file supports `VITE_API_BASE_URL` and `VITE_NEON_AUTH_URL`.
 
@@ -146,7 +146,7 @@ npm run build
 ## Current production-readiness gaps
 
 - Real payment provider, signed webhook processing and subscription lifecycle.
-- Production SMTP invitation delivery (current invitations are secure shareable links).
+- Configure a verified Resend sender domain and production secrets to enable automatic invitation email delivery.
 - Social network publishing integrations.
 - Optional external generative AI integration.
 - Full browser, mobile and accessibility QA.
