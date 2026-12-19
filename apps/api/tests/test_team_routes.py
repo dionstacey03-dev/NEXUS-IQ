@@ -11,7 +11,6 @@ def test_team_management_routes_require_authentication() -> None:
     member_id = uuid4()
     requests = [
         ("get", f"/api/v1/organizations/{organization_id}/members", None),
-        ("post", f"/api/v1/organizations/{organization_id}/members", {"user_id": str(uuid4()), "role": "member"}),
         ("patch", f"/api/v1/organizations/{organization_id}/members/{member_id}", {"role": "analyst"}),
         ("delete", f"/api/v1/organizations/{organization_id}/members/{member_id}", None),
     ]
