@@ -98,6 +98,8 @@ def create_workspace_invitation(
     session: Session = Depends(get_tenant_session),
 ) -> dict:
     manager_role = _member_manager(session, user, organization_id)
+    if not user.email_verified:
+        raise HTTPException(status_code=403, detail="Verify your Neon Auth email before inviting teammates.")
     if payload.role == "admin" and manager_role != "owner":
         raise HTTPException(status_code=403, detail="Only the workspace owner can invite an admin")
     if user.email and normalize_invitation_email(user.email) == payload.email:
@@ -106,6 +108,15 @@ def create_workspace_invitation(
         text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"),
         {"org": str(organization_id)},
     ).first()
+    session.execute(
+        text("""
+            UPDATE workspace_invitations
+            SET status='revoked', revoked_at=now()
+            WHERE organization_id=:org AND lower(invited_email)=:email
+              AND status='pending' AND expires_at <= now()
+        """),
+        {"org": str(organization_id), "email": payload.email},
+    )
     _workspace_capacity(session, organization_id)
     token, token_hash = create_invitation_token()
     expires_at = datetime.now(timezone.utc) + timedelta(days=INVITATION_LIFETIME_DAYS)
