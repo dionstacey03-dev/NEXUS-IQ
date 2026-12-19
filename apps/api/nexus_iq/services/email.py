@@ -44,7 +44,8 @@ def send_workspace_invitation(
             "<p>NEXUS IQ</p></div>"
         ),
         "text": (
-            f"You have been invited to join {organization_name} on NEXUS IQ as {role.title()}.\n\n"
+            f"You have been invited to join {organization_name} on NEXUS IQ as {role.title()}.\n"
+            f"This invitation was sent to {to_email}.\n\n"
             f"Accept your invitation: {invitation_url}\n\n"
             f"This invitation expires on {expires_at}. If you weren't expecting this, ignore this email."
         ),
