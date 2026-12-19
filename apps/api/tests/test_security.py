@@ -26,7 +26,7 @@ def test_valid_ed25519_token_returns_current_user(monkeypatch: pytest.MonkeyPatc
     public_key = private_key.public_key()
     user_id = uuid4()
     token = jwt.encode(
-        {"sub": str(user_id), "email": "analyst@example.com", "name": "Analyst", "exp": 4102444800},
+        {"sub": str(user_id), "email": "analyst@example.com", "name": "Analyst", "emailVerified": True, "exp": 4102444800},
         private_key,
         algorithm="EdDSA",
     )
@@ -35,6 +35,7 @@ def test_valid_ed25519_token_returns_current_user(monkeypatch: pytest.MonkeyPatc
     user = security.verify_access_token(token)
     assert user.id == user_id
     assert user.email == "analyst@example.com"
+    assert user.email_verified is True
 
 
 def test_expired_token_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
