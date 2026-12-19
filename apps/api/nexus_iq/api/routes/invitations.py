@@ -38,7 +38,7 @@ class WorkspaceInvitationCreate(BaseModel):
             raise ValueError(str(error)) from None
 
 
-def _workspace_capacity(session: Session, organization_id: UUID) -> None:
+def _workspace_capacity(\n    session: Session, organization_id: UUID, *, exclude_invitation_id: UUID | None = None\n) -> None:
     subscription = session.execute(
         text("SELECT plan_id, status FROM demo_subscriptions WHERE organization_id=:org"),
         {"org": str(organization_id)},
@@ -52,8 +52,9 @@ def _workspace_capacity(session: Session, organization_id: UUID) -> None:
         text("""
             SELECT COUNT(*) FROM workspace_invitations
             WHERE organization_id=:org AND status='pending' AND expires_at > now()
+              AND (:exclude_id IS NULL OR id <> :exclude_id)
         """),
-        {"org": str(organization_id)},
+        {"org": str(organization_id), "exclude_id": str(exclude_invitation_id) if exclude_invitation_id else None},
     ).scalar_one()
     enforce_member_limit(plan_id, members + pending)
 
@@ -208,7 +209,7 @@ def accept_workspace_invitation(
     if existing:
         session.rollback()
         raise HTTPException(status_code=409, detail="You are already a member of this workspace.")
-    _workspace_capacity(session, organization_id)
+    _workspace_capacity(session, organization_id, exclude_invitation_id=invitation["id"])
     session.execute(
         text("""
             INSERT INTO organization_members (organization_id, auth_user_id, role)
