@@ -81,3 +81,18 @@ def test_invitation_schema_normalizes_email_and_rejects_owner_role() -> None:
         WorkspaceInvitationCreate(email="not-an-email", role="member")
     with pytest.raises(ValidationError):
         WorkspaceInvitationCreate(email="teammate@example.com", role="owner")
+
+
+def test_invitation_acceptance_rejects_unverified_email_before_database_access() -> None:
+    from nexus_iq.api.dependencies import get_tenant_session
+    from nexus_iq.core.security import CurrentUser, get_current_user
+
+    app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id=uuid4(), email="invitee@example.com", email_verified=False
+    )
+    app.dependency_overrides[get_tenant_session] = lambda: None
+    response = TestClient(app).post(
+        f"/api/v1/organizations/invitations/{'A' * 43}/accept"
+    )
+    assert response.status_code == 403
