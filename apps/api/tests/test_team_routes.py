@@ -54,3 +54,31 @@ def test_workspace_member_routes_reject_malformed_member_uuid() -> None:
     app.dependency_overrides[get_tenant_session] = lambda: None
     response = TestClient(app).delete(f"/api/v1/organizations/{uuid4()}/members/not-a-uuid")
     assert response.status_code == 422
+
+
+def test_direct_user_id_membership_addition_is_disabled() -> None:
+    from nexus_iq.api.dependencies import get_tenant_session
+    from nexus_iq.core.security import CurrentUser, get_current_user
+
+    app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(id=uuid4())
+    app.dependency_overrides[get_tenant_session] = lambda: None
+    response = TestClient(app).post(
+        f"/api/v1/organizations/{uuid4()}/members",
+        json={"user_id": str(uuid4()), "role": "member"},
+    )
+    assert response.status_code == 410
+
+
+def test_invitation_schema_normalizes_email_and_rejects_owner_role() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from nexus_iq.api.routes.invitations import WorkspaceInvitationCreate
+
+    invitation = WorkspaceInvitationCreate(email="  Teammate@Example.COM  ", role="analyst")
+    assert invitation.email == "teammate@example.com"
+    with pytest.raises(ValidationError):
+        WorkspaceInvitationCreate(email="not-an-email", role="member")
+    with pytest.raises(ValidationError):
+        WorkspaceInvitationCreate(email="teammate@example.com", role="owner")
