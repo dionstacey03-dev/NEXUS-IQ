@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from nexus_iq.api.dependencies import get_tenant_session
 from nexus_iq.core.database import set_tenant_context
 from nexus_iq.core.security import CurrentUser, get_current_user
+from nexus_iq.services.entitlements import require_permission
 
 router = APIRouter(prefix="/organizations", tags=["analytics"])
 
@@ -21,13 +22,14 @@ def get_overview(
 ) -> dict:
     membership = session.execute(
         text("""
-            SELECT 1 FROM organization_members
+            SELECT role FROM organization_members
             WHERE organization_id = :organization_id AND auth_user_id = :user_id
         """),
         {"organization_id": str(organization_id), "user_id": str(user.id)},
     ).first()
     if membership is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
+    require_permission(membership["role"], "view_analytics")
 
     set_tenant_context(session, user_id=str(user.id), organization_id=str(organization_id))
     currency = session.execute(

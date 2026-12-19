@@ -2,7 +2,7 @@ import re
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,6 +17,11 @@ router = APIRouter(prefix="/organizations", tags=["organizations"])
 class OrganizationCreate(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     currency: str = Field(default="LKR", pattern="^[A-Z]{3}$")
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else value
 
 
 class OrganizationSettingsUpdate(BaseModel):

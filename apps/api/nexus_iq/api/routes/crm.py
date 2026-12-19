@@ -82,7 +82,7 @@ def list_leads(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    _set_workspace(session, user, organization_id)
+    _set_workspace(session, user, organization_id, "manage_leads")
     where = ["organization_id=:org"]
     params: dict = {"org": str(organization_id), "limit": page_size, "offset": (page - 1) * page_size}
     if status_filter:
@@ -175,7 +175,7 @@ def list_campaigns(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    _set_workspace(session, user, organization_id)
+    _set_workspace(session, user, organization_id, "manage_campaigns")
     where = ["organization_id=:org"]
     params: dict = {"org": str(organization_id), "limit": page_size, "offset": (page - 1) * page_size}
     if status_filter:

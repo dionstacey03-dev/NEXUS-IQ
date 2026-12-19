@@ -71,7 +71,7 @@ def list_content(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    _workspace(session, user, organization_id)
+    _workspace(session, user, organization_id, "manage_content")
     filters = ["organization_id=:org"]
     params: dict = {"org": str(organization_id), "limit": page_size, "offset": (page-1)*page_size}
     if start:
@@ -186,7 +186,7 @@ def analytics_series(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    _workspace(session,user,organization_id)
+    _workspace(session,user,organization_id,"view_analytics")
     start=date.today()-timedelta(days=days-1)
     rows=session.execute(text("""
         SELECT metric_date,revenue,spend,visitors,conversions
@@ -254,7 +254,7 @@ def list_campaign_performance(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    _workspace(session, user, organization_id)
+    _workspace(session, user, organization_id, "view_analytics")
     start=date.today()-timedelta(days=days-1)
     rows=session.execute(text("""
         SELECT c.id,c.name,c.channel,c.status,c.budget,

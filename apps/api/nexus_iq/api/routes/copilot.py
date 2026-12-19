@@ -10,6 +10,7 @@ from nexus_iq.api.dependencies import get_tenant_session
 from nexus_iq.core.database import set_tenant_context
 from nexus_iq.core.security import CurrentUser, get_current_user
 from nexus_iq.services.copilot import answer_business_question
+from nexus_iq.services.entitlements import require_permission
 
 router = APIRouter(prefix="/organizations", tags=["AI copilot"])
 
@@ -23,7 +24,7 @@ def _load_workspace_context(
 ) -> dict:
     membership = session.execute(
         text("""
-            SELECT o.name, o.currency
+            SELECT o.name, o.currency, m.role
             FROM organizations o
             JOIN organization_members m ON m.organization_id = o.id
             WHERE o.id = :org AND m.auth_user_id = :user
@@ -33,6 +34,7 @@ def _load_workspace_context(
     if membership is None:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Workspace not found")
+    require_permission(membership["role"], "view_analytics")
 
     set_tenant_context(session, user_id=str(user.id), organization_id=str(organization_id))
     demo_data = session.execute(text("SELECT EXISTS (SELECT 1 FROM audit_logs WHERE organization_id=:org AND action='demo.dataset.seeded')"), {"org": str(organization_id)}).scalar_one()

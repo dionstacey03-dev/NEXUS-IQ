@@ -5,6 +5,7 @@ from nexus_iq.services.entitlements import (
     PLAN_ENTITLEMENTS,
     build_entitlement_summary,
     enforce_resource_limit,
+    require_permission,
 )
 
 
@@ -60,6 +61,7 @@ def test_unknown_resource_is_rejected() -> None:
     with pytest.raises(ValueError):
         enforce_resource_limit("starter", "widgets", 0)
 
+
 def test_member_limits_are_defined_for_each_plan() -> None:
     from nexus_iq.services.entitlements import enforce_member_limit
 
@@ -78,12 +80,24 @@ def test_member_limit_rejects_addition_at_plan_capacity() -> None:
 
 
 def test_role_permissions_distinguish_read_only_analyst_and_admin() -> None:
-    from nexus_iq.services.entitlements import require_permission
-
     require_permission("owner", "manage_members")
     require_permission("admin", "manage_members")
     require_permission("analyst", "view_analytics")
     require_permission("member", "manage_leads")
     with pytest.raises(HTTPException) as error:
         require_permission("analyst", "manage_leads")
+    assert error.value.status_code == 403
+
+
+@pytest.mark.parametrize("permission", ["manage_leads", "manage_campaigns", "manage_content", "manage_automations"])
+def test_analyst_cannot_access_operational_modules(permission: str) -> None:
+    with pytest.raises(HTTPException) as error:
+        require_permission("analyst", permission)
+    assert error.value.status_code == 403
+
+
+@pytest.mark.parametrize("permission", ["manage_members", "manage_automations", "manage_settings"])
+def test_member_cannot_access_administration_permissions(permission: str) -> None:
+    with pytest.raises(HTTPException) as error:
+        require_permission("member", permission)
     assert error.value.status_code == 403

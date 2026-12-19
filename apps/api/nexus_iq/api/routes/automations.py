@@ -66,7 +66,7 @@ def list_workflows(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    _workspace(session, user, organization_id)
+    _require_admin(_workspace(session, user, organization_id))
     rows = session.execute(text("""
         SELECT w.id, w.name, w.description, w.trigger_type, w.action_type,
                w.action_config, w.is_active, w.created_at,
@@ -208,7 +208,7 @@ def list_automation_runs(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
-    _workspace(session, user, organization_id)
+    _require_admin(_workspace(session, user, organization_id))
     rows = session.execute(text("""
         SELECT id,workflow_id,status,trigger_source,result,error_message,started_at,finished_at
         FROM automation_runs WHERE organization_id=:org
