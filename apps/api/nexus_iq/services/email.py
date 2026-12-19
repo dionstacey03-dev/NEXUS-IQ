@@ -22,6 +22,7 @@ def send_workspace_invitation(
     transport: httpx.BaseTransport | None = None,
 ) -> str:
     safe_workspace = html.escape(organization_name)
+    safe_recipient = html.escape(to_email)
     safe_role = html.escape(role.title())
     safe_url = html.escape(invitation_url, quote=True)
     safe_expiry = html.escape(expires_at)
@@ -34,6 +35,7 @@ def send_workspace_invitation(
             '<h1 style="font-size:24px">You have a workspace invitation</h1>'
             f"<p>You have been invited to join <strong>{safe_workspace}</strong> "
             f"as a <strong>{safe_role}</strong>.</p>"
+            f"<p>This invitation was sent to {safe_recipient}.</p>"
             f'<p><a href="{safe_url}" style="display:inline-block;padding:12px 20px;'
             'background:#202b46;color:#fff;text-decoration:none;border-radius:8px">'
             "Accept invitation</a></p>"
