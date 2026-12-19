@@ -91,7 +91,7 @@ def create_organization(
 
 @router.patch("/{organization_id}/settings", summary="Update workspace settings")
 def update_organization_settings(
-    organization_id: str,
+    organization_id: UUID,
     payload: OrganizationSettingsUpdate,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
@@ -101,20 +101,20 @@ def update_organization_settings(
             SELECT role FROM organization_members
             WHERE organization_id=:org AND auth_user_id=:user
         """),
-        {"org": organization_id, "user": str(user.id)},
+        {"org": str(organization_id), "user": str(user.id)},
     ).mappings().first()
     if membership is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
     if membership["role"] not in {"owner", "admin"}:
         raise HTTPException(status_code=403, detail="Only workspace owners and admins can change settings")
-    set_tenant_context(session, user_id=str(user.id), organization_id=organization_id)
+    set_tenant_context(session, user_id=str(user.id), organization_id=str(organization_id))
     row = session.execute(
         text("""
             UPDATE organizations SET currency=:currency, updated_at=now()
             WHERE id=:org
             RETURNING id, name, slug, currency
         """),
-        {"currency": payload.currency, "org": organization_id},
+        {"currency": payload.currency, "org": str(organization_id)},
     ).mappings().first()
     if row is None:
         session.rollback()
@@ -134,7 +134,7 @@ class WorkspaceMemberUpdate(BaseModel):
     role: str = Field(pattern="^(admin|analyst|member)$")
 
 
-def _member_manager(session: Session, user: CurrentUser, organization_id: str) -> str:
+def _member_manager(session: Session, user: CurrentUser, organization_id: UUID) -> str:
     member = session.execute(
         text("SELECT role FROM organization_members WHERE organization_id=:org AND auth_user_id=:user"),
         {"org": organization_id, "user": str(user.id)},
@@ -149,7 +149,7 @@ def _member_manager(session: Session, user: CurrentUser, organization_id: str) -
 
 @router.get("/{organization_id}/members", summary="List workspace members")
 def list_workspace_members(
-    organization_id: str,
+    organization_id: UUID,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
@@ -164,7 +164,7 @@ def list_workspace_members(
         SELECT id, auth_user_id, role, created_at
         FROM organization_members WHERE organization_id=:org
         ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created_at
-    """), {"org": organization_id}).mappings().all()
+    """), {"org": str(organization_id)}).mappings().all()
     entitlement = session.execute(text("""
         SELECT plan_id, status FROM demo_subscriptions WHERE organization_id=:org
     """), {"org": organization_id}).mappings().first()
@@ -184,7 +184,7 @@ def list_workspace_members(
 
 @router.post("/{organization_id}/members", status_code=status.HTTP_201_CREATED, summary="Add an existing account to the workspace")
 def add_workspace_member(
-    organization_id: str,
+    organization_id: UUID,
     payload: WorkspaceMemberCreate,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
@@ -221,8 +221,8 @@ def add_workspace_member(
 
 @router.patch("/{organization_id}/members/{member_id}", summary="Change a workspace member role")
 def update_workspace_member(
-    organization_id: str,
-    member_id: str,
+    organization_id: UUID,
+    member_id: UUID,
     payload: WorkspaceMemberUpdate,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
@@ -231,7 +231,7 @@ def update_workspace_member(
     target = session.execute(text("""
         SELECT id, auth_user_id, role FROM organization_members
         WHERE id=:member AND organization_id=:org FOR UPDATE
-    """), {"member": member_id, "org": organization_id}).mappings().first()
+    """), {"member": str(member_id), "org": organization_id}).mappings().first()
     if target is None:
         raise HTTPException(status_code=404, detail="Workspace member not found")
     if target["role"] == "owner":
@@ -252,7 +252,7 @@ def update_workspace_member(
 
 @router.delete("/{organization_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Remove a workspace member")
 def remove_workspace_member(
-    organization_id: str,
+    organization_id: UUID,
     member_id: str,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
