@@ -16,7 +16,15 @@ class Settings(BaseSettings):
     auth_jwks_url: str | None = None
     auth_issuer: str | None = None
     auth_audience: str | None = None
+    resend_api_key: str | None = None
+    email_from: str | None = None
+    email_reply_to: str | None = None
+    frontend_url: str | None = None
     log_level: str = Field(default="INFO", pattern="^(DEBUG|INFO|WARNING|ERROR|CRITICAL)$")
+
+    @property
+    def email_delivery_enabled(self) -> bool:
+        return bool(self.resend_api_key and self.email_from and self.frontend_url)
 
     @property
     def cors_origins(self) -> list[str]:
