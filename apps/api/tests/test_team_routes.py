@@ -32,3 +32,21 @@ def test_member_role_schemas_reject_owner_assignment_and_extra_fields() -> None:
         WorkspaceMemberUpdate(role="owner")
     with pytest.raises(ValidationError):
         WorkspaceMemberCreate(user_id=str(uuid4()), role="member", is_owner=True)
+
+
+def test_workspace_routes_reject_malformed_organization_uuid() -> None:
+    from nexus_iq.core.security import CurrentUser, get_current_user
+
+    app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(id=uuid4())
+    response = TestClient(app).get("/api/v1/organizations/not-a-uuid/members")
+    assert response.status_code == 422
+
+
+def test_workspace_member_routes_reject_malformed_member_uuid() -> None:
+    from nexus_iq.core.security import CurrentUser, get_current_user
+
+    app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(id=uuid4())
+    response = TestClient(app).delete(f"/api/v1/organizations/{uuid4()}/members/not-a-uuid")
+    assert response.status_code == 422
