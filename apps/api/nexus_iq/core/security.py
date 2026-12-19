@@ -5,6 +5,7 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient, PyJWKClientError, PyJWTError
+from jwt.exceptions import PyJWKClientConnectionError
 from pydantic import BaseModel
 
 from nexus_iq.core.config import get_settings
@@ -48,6 +49,11 @@ def verify_access_token(token: str) -> CurrentUser:
         )
         user_id = UUID(claims["sub"])
         return CurrentUser(id=user_id, email=claims.get("email"), name=claims.get("name"))
+    except PyJWKClientConnectionError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication key service is temporarily unavailable",
+        ) from None
     except (PyJWTError, PyJWKClientError, ValueError, KeyError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
