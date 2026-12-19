@@ -82,7 +82,11 @@ The backend environment file supports:
 - `MIGRATION_DATABASE_URL` — migration-only connection; never expose it to the browser.
 - `AUTH_JWKS_URL` — Neon Auth JWKS endpoint.
 - `AUTH_ISSUER` and `AUTH_AUDIENCE` — set to verified token claims before production.
-- `FRONTEND_ORIGINS` — allowed frontend origins for CORS.\n- `RESEND_API_KEY` — server-only Resend API key for transactional invitations.\n- `EMAIL_FROM` — sender address on a domain verified in Resend.\n- `EMAIL_REPLY_TO` — optional reply-to address.\n- `FRONTEND_URL` — public frontend URL used in invitation links.
+- `FRONTEND_ORIGINS` — allowed frontend origins for CORS.
+- `RESEND_API_KEY` — server-only Resend API key for transactional invitations.
+- `EMAIL_FROM` — sender address on a domain verified in Resend.
+- `EMAIL_REPLY_TO` — optional reply-to address.
+- `FRONTEND_URL` — public frontend URL used in invitation links.
 
 The frontend environment file supports `VITE_API_BASE_URL` and `VITE_NEON_AUTH_URL`.
 
