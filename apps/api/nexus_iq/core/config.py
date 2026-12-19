@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     @property
     def sqlalchemy_migration_url(self) -> str | None:
-        return self._normalize_database_url(self.migration_database_url or self.database_url)
+        return self._normalize_database_url(self.migration_database_url)
 
     @staticmethod
     def _normalize_database_url(url: str | None) -> str | None:
