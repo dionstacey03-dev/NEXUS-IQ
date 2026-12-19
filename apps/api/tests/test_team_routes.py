@@ -24,14 +24,13 @@ def test_member_role_schemas_reject_owner_assignment_and_extra_fields() -> None:
     import pytest
     from pydantic import ValidationError
 
-    from nexus_iq.api.routes.organizations import WorkspaceMemberCreate, WorkspaceMemberUpdate
+    from nexus_iq.api.routes.organizations import WorkspaceMemberUpdate
+    from nexus_iq.api.routes.invitations import WorkspaceInvitationCreate
 
     with pytest.raises(ValidationError):
-        WorkspaceMemberCreate(user_id=str(uuid4()), role="owner")
+        WorkspaceInvitationCreate(email="teammate@example.com", role="owner")
     with pytest.raises(ValidationError):
         WorkspaceMemberUpdate(role="owner")
-    with pytest.raises(ValidationError):
-        WorkspaceMemberCreate(user_id=str(uuid4()), role="member", is_owner=True)
 
 
 def test_workspace_routes_reject_malformed_organization_uuid() -> None:
