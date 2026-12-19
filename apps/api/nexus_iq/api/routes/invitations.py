@@ -38,7 +38,12 @@ class WorkspaceInvitationCreate(BaseModel):
             raise ValueError(str(error)) from None
 
 
-def _workspace_capacity(\n    session: Session, organization_id: UUID, *, exclude_invitation_id: UUID | None = None\n) -> None:
+def _workspace_capacity(
+    session: Session,
+    organization_id: UUID,
+    *,
+    exclude_invitation_id: UUID | None = None,
+) -> None:
     subscription = session.execute(
         text("SELECT plan_id, status FROM demo_subscriptions WHERE organization_id=:org"),
         {"org": str(organization_id)},
