@@ -1,8 +1,8 @@
+from fastapi import HTTPException
+
 import hashlib
 import re
 import secrets
-
-from fastapi import HTTPException
 
 
 _EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
