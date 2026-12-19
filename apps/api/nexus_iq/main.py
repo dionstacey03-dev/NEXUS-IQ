@@ -10,6 +10,7 @@ from nexus_iq.api.routes.crm import router as crm_router
 from nexus_iq.api.routes.database import router as database_router
 from nexus_iq.api.routes.demo_data import router as demo_data_router
 from nexus_iq.api.routes.health import router as health_router
+from nexus_iq.api.routes.invitations import router as invitations_router
 from nexus_iq.api.routes.organizations import router as organizations_router
 from nexus_iq.api.routes.planner_analytics import router as planner_analytics_router
 from nexus_iq.core.config import get_settings
@@ -49,7 +50,7 @@ def create_app() -> FastAPI:
             )
         return response
     for router in (
-        health_router, database_router, auth_router, organizations_router,
+        health_router, database_router, auth_router, organizations_router, invitations_router,
         analytics_router, automations_router, billing_router, crm_router,
         planner_analytics_router, copilot_router, demo_data_router,
     ):
