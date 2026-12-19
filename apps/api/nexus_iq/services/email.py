@@ -64,7 +64,8 @@ def send_workspace_invitation(
                 json=payload,
             )
             response.raise_for_status()
-            email_id = response.json().get("id")
+            body = response.json()
+            email_id = body.get("id") if isinstance(body, dict) else None
             if not isinstance(email_id, str) or not email_id:
                 raise EmailDeliveryError("The email provider returned an invalid response.")
             return email_id
