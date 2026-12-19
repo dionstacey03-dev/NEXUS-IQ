@@ -5,7 +5,7 @@ Revises: 0007_member_delete_policy
 """
 from alembic import op
 
-revision = "0008_fix_organizations_read_policy"
+revision = "0008_orgs_read_rls"
 down_revision = "0007_member_delete_policy"
 branch_labels = None
 depends_on = None
