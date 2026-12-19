@@ -32,3 +32,25 @@ def test_automation_rejects_unsupported_trigger_and_action() -> None:
         WorkflowCreate(name="Bad trigger", trigger_type="schedule", action_type="create_audit_note")
     with pytest.raises(ValidationError):
         WorkflowCreate(name="Bad action", action_type="send_email")
+
+
+def test_workflow_create_rejects_oversized_action_config_values() -> None:
+    with pytest.raises(ValidationError):
+        WorkflowCreate(
+            name="Oversized note",
+            action_type="create_audit_note",
+            action_config={"note": "x" * 2049},
+        )
+
+
+def test_workflow_update_rejects_oversized_action_config_values() -> None:
+    from nexus_iq.api.routes.automations import WorkflowUpdate
+
+    with pytest.raises(ValidationError):
+        WorkflowUpdate(action_config={"note": "x" * 2049})
+
+
+def test_action_config_rejects_unrecognized_keys() -> None:
+    with pytest.raises(HTTPException) as error:
+        _validate_action("create_audit_note", {"note": "Review", "unexpected": "value"})
+    assert error.value.status_code == 422
