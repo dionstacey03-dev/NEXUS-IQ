@@ -123,12 +123,6 @@ def update_organization_settings(
     return {key: str(row[key]) for key in ("id", "name", "slug", "currency")}
 
 
-class WorkspaceMemberCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    user_id: UUID
-    role: str = Field(default="member", pattern="^(admin|analyst|member)$")
-
-
 class WorkspaceMemberUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: str = Field(pattern="^(admin|analyst|member)$")
@@ -180,43 +174,6 @@ def list_workspace_members(
         "member_limit": PLAN_ENTITLEMENTS[plan_id]["limits"]["members"],
         "plan_id": plan_id,
     }
-
-
-@router.post("/{organization_id}/members", status_code=status.HTTP_201_CREATED, summary="Add an existing account to the workspace")
-def add_workspace_member(
-    organization_id: UUID,
-    payload: WorkspaceMemberCreate,
-    user: CurrentUser = Depends(get_current_user),
-    session: Session = Depends(get_tenant_session),
-) -> dict:
-    manager_role = _member_manager(session, user, organization_id)
-    if payload.role == "admin" and manager_role != "owner":
-        raise HTTPException(status_code=403, detail="Only the workspace owner can assign the admin role")
-    if str(payload.user_id) == str(user.id):
-        raise HTTPException(status_code=409, detail="You are already a workspace member")
-    session.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": str(organization_id)}).first()
-    existing = session.execute(text("""
-        SELECT id FROM organization_members
-        WHERE organization_id=:org AND auth_user_id=:new_user
-    """), {"org": str(organization_id), "new_user": str(payload.user_id)}).first()
-    if existing:
-        raise HTTPException(status_code=409, detail="This account is already a workspace member")
-    from nexus_iq.services.entitlements import enforce_member_limit
-    subscription = session.execute(text("""
-        SELECT plan_id, status FROM demo_subscriptions WHERE organization_id=:org
-    """), {"org": str(organization_id)}).mappings().first()
-    plan_id = subscription["plan_id"] if subscription and subscription["status"] == "active" else "starter"
-    count = session.execute(text("SELECT COUNT(*) FROM organization_members WHERE organization_id=:org"),
-                            {"org": str(organization_id)}).scalar_one()
-    enforce_member_limit(plan_id, count)
-    row = session.execute(text("""
-        INSERT INTO organization_members (organization_id, auth_user_id, role)
-        VALUES (:org, :new_user, :role)
-        RETURNING id, auth_user_id, role, created_at
-    """), {"org": str(organization_id), "new_user": str(payload.user_id), "role": payload.role}).mappings().first()
-    session.commit()
-    return {"id": str(row["id"]), "user_id": str(row["auth_user_id"]),
-            "role": row["role"], "created_at": row["created_at"].isoformat()}
 
 
 @router.patch("/{organization_id}/members/{member_id}", summary="Change a workspace member role")

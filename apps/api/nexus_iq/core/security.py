@@ -17,6 +17,7 @@ class CurrentUser(BaseModel):
     id: UUID
     email: str | None = None
     name: str | None = None
+    email_verified: bool = False
 
 
 @lru_cache
@@ -48,7 +49,12 @@ def verify_access_token(token: str) -> CurrentUser:
             **decode_args,
         )
         user_id = UUID(claims["sub"])
-        return CurrentUser(id=user_id, email=claims.get("email"), name=claims.get("name"))
+        return CurrentUser(
+            id=user_id,
+            email=claims.get("email"),
+            name=claims.get("name"),
+            email_verified=claims.get("emailVerified") is True,
+        )
     except PyJWKClientConnectionError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

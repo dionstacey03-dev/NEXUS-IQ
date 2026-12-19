@@ -8,6 +8,7 @@ import type { ChartSummary } from "./chart-data.mjs";
 import { AutomationsPanel, GrowthInsightsPanel } from "./AutomationModules";
 import { DemoBillingPanel } from "./DemoBillingPanel";
 import { TeamManagementPanel } from "./TeamManagementPanel";
+import { InvitationAcceptance } from "./InvitationAcceptance";
 const CopilotCharts = lazy(() => import("./CopilotCharts"));
 
 const metrics = [
@@ -24,6 +25,7 @@ const nav = [
 export default function App() {
   const session = authClient.useSession() as unknown as { data: { user: { id: string; name: string; email: string } } | null; isPending: boolean };
   const [active, setActive] = useState("Overview");
+  const [inviteToken, setInviteToken] = useState(() => new URLSearchParams(window.location.search).get("invite"));
   const [organizations, setOrganizations] = useState<{ id: string; name: string; slug: string; currency?: string; role: string }[] | null>(null);
   const [rangeDays, setRangeDays] = useState(30);
   const [overview, setOverview] = useState<{has_data:boolean; demo_data?:boolean; currency?:string; revenue:number; spend:number; visitors:number; conversions:number; conversion_rate:number; leads:number; qualified_leads:number; recorded_days:number} | null>(null);
@@ -84,6 +86,11 @@ export default function App() {
   }
   if (session.isPending) return <div className="auth-loading">Loading your secure workspace…</div>;
   if (!session.data) return <AuthScreen />;
+  if (inviteToken) return <InvitationAcceptance token={inviteToken} onComplete={() => {
+    window.history.replaceState({}, "", window.location.pathname);
+    setInviteToken(null);
+    window.location.reload();
+  }} />;
   if (organizations === null) return <div className="auth-loading">Preparing your workspace…</div>;
   if (organizations.length === 0) return <WorkspaceSetup onCreated={organization => setOrganizations([organization])} />;
   return <div className="shell">

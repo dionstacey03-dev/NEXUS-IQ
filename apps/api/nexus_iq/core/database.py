@@ -33,3 +33,11 @@ def set_tenant_context(session: Session, *, user_id: str, organization_id: str |
     session.execute(text("SELECT set_config('app.current_user_id', :user_id, true)"), {"user_id": user_id})
     if organization_id is not None:
         session.execute(text("SELECT set_config('app.current_org_id', :organization_id, true)"), {"organization_id": organization_id})
+
+
+def set_invitation_email_context(session: Session, *, email: str) -> None:
+    """Set the verified invitee email for invitation-row RLS checks."""
+    session.execute(
+        text("SELECT set_config('app.current_user_email', :email, true)"),
+        {"email": email},
+    )
