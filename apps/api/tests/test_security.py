@@ -130,7 +130,6 @@ def test_jwks_outage_returns_service_unavailable_not_invalid_token(
     assert getattr(error.value, "detail", None) == "Authentication key service is temporarily unavailable"
 
 
-
 def test_jwks_client_uses_bounded_network_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: dict[str, object] = {}
 
