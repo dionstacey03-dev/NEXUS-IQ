@@ -1,5 +1,5 @@
-from pydantic import ValidationError
 import pytest
+from pydantic import ValidationError
 
 from nexus_iq.api.routes.organizations import OrganizationCreate, make_slug
 
