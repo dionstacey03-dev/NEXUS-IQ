@@ -1,3 +1,5 @@
+import pytest
+
 from nexus_iq.core.config import Settings
 
 
@@ -24,3 +26,9 @@ def test_migration_url_is_not_inherited_from_runtime_url() -> None:
     settings = Settings(database_url="postgresql://runtime:secret@host/db")
     assert settings.sqlalchemy_database_url.startswith("postgresql+psycopg://runtime:")
     assert settings.sqlalchemy_migration_url is None
+
+
+def test_missing_migration_url_fails_closed() -> None:
+    settings = Settings(database_url="postgresql://runtime:secret@host/db")
+    with pytest.raises(RuntimeError, match="MIGRATION_DATABASE_URL is required"):
+        settings.require_sqlalchemy_migration_url()
