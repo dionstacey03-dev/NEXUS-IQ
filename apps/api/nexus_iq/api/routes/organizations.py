@@ -189,6 +189,10 @@ def add_workspace_member(
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> dict:
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Direct user-ID additions are disabled. Invite a verified email address instead.",
+    )
     manager_role = _member_manager(session, user, organization_id)
     if payload.role == "admin" and manager_role != "owner":
         raise HTTPException(status_code=403, detail="Only the workspace owner can assign the admin role")
