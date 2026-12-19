@@ -137,11 +137,11 @@ class WorkspaceMemberUpdate(BaseModel):
 def _member_manager(session: Session, user: CurrentUser, organization_id: UUID) -> str:
     member = session.execute(
         text("SELECT role FROM organization_members WHERE organization_id=:org AND auth_user_id=:user"),
-        {"org": organization_id, "user": str(user.id)},
+        {"org": str(organization_id), "user": str(user.id)},
     ).mappings().first()
     if member is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
-    set_tenant_context(session, user_id=str(user.id), organization_id=organization_id)
+    set_tenant_context(session, user_id=str(user.id), organization_id=str(organization_id))
     if member["role"] not in {"owner", "admin"}:
         raise HTTPException(status_code=403, detail="Only workspace owners and admins can manage members")
     return member["role"]
@@ -155,11 +155,11 @@ def list_workspace_members(
 ) -> dict:
     member = session.execute(
         text("SELECT 1 FROM organization_members WHERE organization_id=:org AND auth_user_id=:user"),
-        {"org": organization_id, "user": str(user.id)},
+        {"org": str(organization_id), "user": str(user.id)},
     ).first()
     if member is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
-    set_tenant_context(session, user_id=str(user.id), organization_id=organization_id)
+    set_tenant_context(session, user_id=str(user.id), organization_id=str(organization_id))
     rows = session.execute(text("""
         SELECT id, auth_user_id, role, created_at
         FROM organization_members WHERE organization_id=:org
@@ -167,7 +167,7 @@ def list_workspace_members(
     """), {"org": str(organization_id)}).mappings().all()
     entitlement = session.execute(text("""
         SELECT plan_id, status FROM demo_subscriptions WHERE organization_id=:org
-    """), {"org": organization_id}).mappings().first()
+    """), {"org": str(organization_id)}).mappings().first()
     plan_id = entitlement["plan_id"] if entitlement and entitlement["status"] == "active" else "starter"
     from nexus_iq.services.entitlements import PLAN_ENTITLEMENTS
     return {
@@ -194,26 +194,26 @@ def add_workspace_member(
         raise HTTPException(status_code=403, detail="Only the workspace owner can assign the admin role")
     if str(payload.user_id) == str(user.id):
         raise HTTPException(status_code=409, detail="You are already a workspace member")
-    session.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": organization_id}).first()
+    session.execute(text("SELECT id FROM organizations WHERE id=:org FOR UPDATE"), {"org": str(organization_id)}).first()
     existing = session.execute(text("""
         SELECT id FROM organization_members
         WHERE organization_id=:org AND auth_user_id=:new_user
-    """), {"org": organization_id, "new_user": str(payload.user_id)}).first()
+    """), {"org": str(organization_id), "new_user": str(payload.user_id)}).first()
     if existing:
         raise HTTPException(status_code=409, detail="This account is already a workspace member")
     from nexus_iq.services.entitlements import enforce_member_limit
     subscription = session.execute(text("""
         SELECT plan_id, status FROM demo_subscriptions WHERE organization_id=:org
-    """), {"org": organization_id}).mappings().first()
+    """), {"org": str(organization_id)}).mappings().first()
     plan_id = subscription["plan_id"] if subscription and subscription["status"] == "active" else "starter"
     count = session.execute(text("SELECT COUNT(*) FROM organization_members WHERE organization_id=:org"),
-                            {"org": organization_id}).scalar_one()
+                            {"org": str(organization_id)}).scalar_one()
     enforce_member_limit(plan_id, count)
     row = session.execute(text("""
         INSERT INTO organization_members (organization_id, auth_user_id, role)
         VALUES (:org, :new_user, :role)
         RETURNING id, auth_user_id, role, created_at
-    """), {"org": organization_id, "new_user": str(payload.user_id), "role": payload.role}).mappings().first()
+    """), {"org": str(organization_id), "new_user": str(payload.user_id), "role": payload.role}).mappings().first()
     session.commit()
     return {"id": str(row["id"]), "user_id": str(row["auth_user_id"]),
             "role": row["role"], "created_at": row["created_at"].isoformat()}
@@ -231,7 +231,7 @@ def update_workspace_member(
     target = session.execute(text("""
         SELECT id, auth_user_id, role FROM organization_members
         WHERE id=:member AND organization_id=:org FOR UPDATE
-    """), {"member": str(member_id), "org": organization_id}).mappings().first()
+    """), {"member": str(member_id), "org": str(organization_id)}).mappings().first()
     if target is None:
         raise HTTPException(status_code=404, detail="Workspace member not found")
     if target["role"] == "owner":
@@ -244,7 +244,7 @@ def update_workspace_member(
         UPDATE organization_members SET role=:role
         WHERE id=:member AND organization_id=:org
         RETURNING id, auth_user_id, role, created_at
-    """), {"role": payload.role, "member": member_id, "org": organization_id}).mappings().one()
+    """), {"role": payload.role, "member": str(member_id), "org": str(organization_id)}).mappings().one()
     session.commit()
     return {"id": str(row["id"]), "user_id": str(row["auth_user_id"]),
             "role": row["role"], "created_at": row["created_at"].isoformat()}
@@ -253,7 +253,7 @@ def update_workspace_member(
 @router.delete("/{organization_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Remove a workspace member")
 def remove_workspace_member(
     organization_id: UUID,
-    member_id: str,
+    member_id: UUID,
     user: CurrentUser = Depends(get_current_user),
     session: Session = Depends(get_tenant_session),
 ) -> Response:
@@ -261,7 +261,7 @@ def remove_workspace_member(
     target = session.execute(text("""
         SELECT id, auth_user_id, role FROM organization_members
         WHERE id=:member AND organization_id=:org FOR UPDATE
-    """), {"member": member_id, "org": organization_id}).mappings().first()
+    """), {"member": str(member_id), "org": str(organization_id)}).mappings().first()
     if target is None:
         raise HTTPException(status_code=404, detail="Workspace member not found")
     if target["role"] == "owner":
@@ -269,6 +269,6 @@ def remove_workspace_member(
     if target["role"] == "admin" and manager_role != "owner":
         raise HTTPException(status_code=403, detail="Only the workspace owner can remove an admin")
     session.execute(text("DELETE FROM organization_members WHERE id=:member AND organization_id=:org"),
-                    {"member": member_id, "org": organization_id})
+                    {"member": str(member_id), "org": str(organization_id)})
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
