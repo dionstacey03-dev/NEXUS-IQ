@@ -152,3 +152,11 @@ def test_jwks_client_uses_bounded_network_timeout(monkeypatch: pytest.MonkeyPatc
         assert captured["timeout"] == 5
     finally:
         security.get_jwks_client.cache_clear()
+
+
+
+def test_missing_email_verified_claim_defaults_to_unverified() -> None:
+    from nexus_iq.core.security import CurrentUser
+
+    user = CurrentUser(id=uuid4(), email="invitee@example.com")
+    assert user.email_verified is False
