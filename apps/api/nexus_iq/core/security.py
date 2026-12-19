@@ -24,7 +24,7 @@ def get_jwks_client() -> PyJWKClient:
     url = get_settings().auth_jwks_url
     if not url:
         raise RuntimeError("AUTH_JWKS_URL is not configured")
-    return PyJWKClient(url, cache_keys=True, lifespan=300)
+    return PyJWKClient(url, cache_keys=True, lifespan=300, timeout=5)
 
 
 def verify_access_token(token: str) -> CurrentUser:

@@ -128,3 +128,26 @@ def test_jwks_outage_returns_service_unavailable_not_invalid_token(
 
     assert getattr(error.value, "status_code", None) == 503
     assert getattr(error.value, "detail", None) == "Authentication key service is temporarily unavailable"
+
+
+def test_jwks_client_uses_bounded_network_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_jwks_client(url: str, **kwargs: object) -> object:
+        captured["url"] = url
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(
+        security,
+        "get_settings",
+        lambda: Settings(auth_jwks_url="https://auth.example.test/jwks"),
+    )
+    monkeypatch.setattr(security, "PyJWKClient", fake_jwks_client)
+    security.get_jwks_client.cache_clear()
+    try:
+        security.get_jwks_client()
+        assert captured["url"] == "https://auth.example.test/jwks"
+        assert captured["timeout"] == 5
+    finally:
+        security.get_jwks_client.cache_clear()
