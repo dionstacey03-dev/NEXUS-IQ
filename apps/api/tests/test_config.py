@@ -18,3 +18,9 @@ def test_migration_url_is_separate_from_runtime_url() -> None:
     )
     assert settings.sqlalchemy_database_url.startswith("postgresql+psycopg://runtime:")
     assert settings.sqlalchemy_migration_url.startswith("postgresql+psycopg://owner:")
+
+
+def test_migration_url_is_not_inherited_from_runtime_url() -> None:
+    settings = Settings(database_url="postgresql://runtime:secret@host/db")
+    assert settings.sqlalchemy_database_url.startswith("postgresql+psycopg://runtime:")
+    assert settings.sqlalchemy_migration_url is None
