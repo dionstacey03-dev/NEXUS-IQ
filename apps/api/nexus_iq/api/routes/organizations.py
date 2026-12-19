@@ -176,17 +176,6 @@ def list_workspace_members(
     }
 
 
-@router.post("/{organization_id}/members", status_code=status.HTTP_410_GONE, summary="Direct user-ID additions are retired")
-def add_workspace_member(
-    organization_id: UUID,
-    user: CurrentUser = Depends(get_current_user),
-) -> None:
-    raise HTTPException(
-        status_code=status.HTTP_410_GONE,
-        detail="Direct user-ID additions are disabled. Invite a verified email address instead.",
-    )
-
-
 @router.patch("/{organization_id}/members/{member_id}", summary="Change a workspace member role")
 def update_workspace_member(
     organization_id: UUID,
