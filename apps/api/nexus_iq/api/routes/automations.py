@@ -1,7 +1,8 @@
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -13,13 +14,18 @@ from nexus_iq.services.entitlements import enforce_workspace_capacity
 
 router = APIRouter(prefix="/organizations", tags=["automations"])
 
+ActionConfig = Annotated[
+    dict[str, Annotated[str, StringConstraints(max_length=2048)]],
+    Field(max_length=2),
+]
+
 
 class WorkflowCreate(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     description: str | None = Field(default=None, max_length=500)
     trigger_type: str = Field(default="manual", pattern="^(manual|lead_created|lead_status_changed)$")
     action_type: str = Field(pattern="^(create_audit_note|update_lead_status)$")
-    action_config: dict = Field(default_factory=dict)
+    action_config: ActionConfig = Field(default_factory=dict)
 
 
 class WorkflowUpdate(BaseModel):
@@ -27,7 +33,7 @@ class WorkflowUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=160)
     description: str | None = Field(default=None, max_length=500)
     is_active: bool | None = None
-    action_config: dict | None = None
+    action_config: ActionConfig | None = None
 
 
 def _workspace(session: Session, user: CurrentUser, organization_id: UUID) -> str:
@@ -47,7 +53,10 @@ def _require_admin(role: str) -> None:
 
 
 
-def _validate_action(action_type: str, config: dict) -> None:
+def _validate_action(action_type: str, config: dict[str, str]) -> None:
+    expected_keys = {"status"} if action_type == "update_lead_status" else {"note"}
+    if set(config) != expected_keys:
+        raise HTTPException(status_code=422, detail="Action configuration contains unsupported fields")
     if action_type == "update_lead_status" and config.get("status") not in {
         "new", "qualified", "contacted", "converted", "lost"
     }:
