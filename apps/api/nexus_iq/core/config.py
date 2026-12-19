@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     def sqlalchemy_migration_url(self) -> str | None:
         return self._normalize_database_url(self.migration_database_url)
 
+    def require_sqlalchemy_migration_url(self) -> str:
+        """Return the dedicated Alembic URL or fail instead of using alembic.ini's fallback."""
+        url = self.sqlalchemy_migration_url
+        if not url:
+            raise RuntimeError("MIGRATION_DATABASE_URL is required to run database migrations")
+        return url
+
     @staticmethod
     def _normalize_database_url(url: str | None) -> str | None:
         if not url:
