@@ -46,9 +46,11 @@ def test_workspace_routes_reject_malformed_organization_uuid() -> None:
 
 
 def test_workspace_member_routes_reject_malformed_member_uuid() -> None:
+    from nexus_iq.api.dependencies import get_tenant_session
     from nexus_iq.core.security import CurrentUser, get_current_user
 
     app = create_app()
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(id=uuid4())
+    app.dependency_overrides[get_tenant_session] = lambda: None
     response = TestClient(app).delete(f"/api/v1/organizations/{uuid4()}/members/not-a-uuid")
     assert response.status_code == 422
