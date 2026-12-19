@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { getAuthToken } from "./auth-client";
-import { UserPlus, Users, ShieldCheck, Trash2 } from "lucide-react";
+import { UserPlus, Users, ShieldCheck, Trash2, Copy, Mail } from "lucide-react";
 
 type Member = { id: string; user_id: string; role: "owner" | "admin" | "analyst" | "member"; created_at: string; is_current_user?: boolean };
+type Invitation = { id: string; email: string; role: "admin" | "analyst" | "member"; status: string; created_at: string; expires_at: string };
 type TeamData = { data: Member[]; member_count: number; member_limit: number | null; plan_id: string };
 
 export function TeamManagementPanel({ organizationId, role }: { organizationId: string; role: string }) {
   const [team, setTeam] = useState<TeamData | null>(null);
-  const [userId, setUserId] = useState("");
-  const [newRole, setNewRole] = useState<"member" | "analyst" | "admin">("member");
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"member" | "analyst" | "admin">("member");
+  const [createdInviteUrl, setCreatedInviteUrl] = useState("");
   const [pendingRoles, setPendingRoles] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,22 +35,54 @@ export function TeamManagementPanel({ organizationId, role }: { organizationId: 
 
   const refresh = useCallback(async () => {
     setError("");
-    try { setTeam(await request("/members") as TeamData); }
-    catch (e) { setError(e instanceof Error ? e.message : "Unable to load workspace members"); }
-  }, [request]);
+    try {
+      const [members, inviteData] = await Promise.all([
+        request("/members") as Promise<TeamData>,
+        canManage ? request("/invitations") as Promise<{ data: Invitation[] }> : Promise.resolve({ data: [] }),
+      ]);
+      setTeam(members);
+      setInvitations(inviteData.data);
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load workspace team"); }
+  }, [request, canManage]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function addMember(event: React.FormEvent<HTMLFormElement>) {
+  async function inviteMember(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canManage || busy || !userId.trim()) return;
+    if (!canManage || busy || !inviteEmail.trim()) return;
+    setBusy(true); setError(""); setNotice(""); setCreatedInviteUrl("");
+    try {
+      const result = await request("/invitations", {
+        method: "POST",
+        body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
+      }) as { invitation_url: string; email: string };
+      setCreatedInviteUrl(result.invitation_url);
+      setInviteEmail("");
+      setInviteRole("member");
+      setNotice("Invitation created. Copy the secure link and share it with the invited person.");
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to create invitation"); }
+    finally { setBusy(false); }
+  }
+
+  async function copyInviteLink() {
+    if (!createdInviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(createdInviteUrl);
+      setNotice("Invitation link copied.");
+    } catch {
+      setError("Clipboard access was blocked. Copy the invitation link from the field.");
+    }
+  }
+
+  async function revokeInvitation(invitation: Invitation) {
+    if (busy || !window.confirm("Revoke the invitation for " + invitation.email + "?")) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await request("/members", { method: "POST", body: JSON.stringify({ user_id: userId.trim(), role: newRole }) });
-      setUserId(""); setNewRole("member");
-      setNotice("Existing account added to the workspace.");
+      await request("/invitations/" + invitation.id, { method: "DELETE" });
+      setNotice("Invitation revoked.");
       await refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : "Unable to add member"); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to revoke invitation"); }
     finally { setBusy(false); }
   }
 
@@ -72,32 +107,47 @@ export function TeamManagementPanel({ organizationId, role }: { organizationId: 
     finally { setBusy(false); }
   }
 
-  const atLimit = team?.member_limit !== null && team !== null && team.member_count >= team.member_limit;
+  const reservedSeats = (team?.member_count || 0) + invitations.length;
+  const atLimit = team?.member_limit !== null && team !== null && reservedSeats >= team.member_limit;
   return <div className="module-page">
     <div className="eyebrow"><span/> WORKSPACE ADMINISTRATION</div>
     <h1>Team & permissions</h1>
-    <p className="module-description">Manage workspace access and assign roles. Permissions are enforced by the API.</p>
-    <div className="module-callout"><ShieldCheck size={18}/><div><b>Role-based access control</b><span>Owners and admins manage the team. Members can work with CRM and content. Analysts have read-only access to workspace data and analytics.</span></div></div>
+    <p className="module-description">Invite people by email. Workspace access is activated only after they sign in with that same verified Neon Auth email.</p>
+    <div className="module-callout"><ShieldCheck size={18}/><div><b>Verified account invitations</b><span>Owners and admins can invite members. The invitation is tied to the invited email, expires after seven days and can only be accepted by its verified account. Only owners can grant admin access.</span></div></div>
     {error && <div className="crm-error" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
     {team && <div className="metrics analytics-metrics">
       <article className="metric"><div className="metric-top"><span>Workspace members</span></div><strong>{team.member_count}{team.member_limit === null ? " / Unlimited" : " / " + team.member_limit}</strong><div className="metric-foot"><b>{team.plan_id.toUpperCase()} plan</b><span>Includes the owner</span></div></article>
-      <article className="metric"><div className="metric-top"><span>Available seats</span></div><strong>{team.member_limit === null ? "Unlimited" : Math.max(0, team.member_limit - team.member_count)}</strong><div className="metric-foot"><b>Current capacity</b><span>Plan entitlement</span></div></article>
+      <article className="metric"><div className="metric-top"><span>Available seats</span></div><strong>{team.member_limit === null ? "Unlimited" : Math.max(0, team.member_limit - reservedSeats)}</strong><div className="metric-foot"><b>{invitations.length} pending invitation(s)</b><span>Invitations reserve a seat</span></div></article>
     </div>}
-    {canManage && <form className="panel crm-form" onSubmit={addMember}>
-      <h3><UserPlus size={17}/> Add an existing account</h3>
-      <p className="module-description">Enter the account's authenticated user ID. The person must already have registered with NEXUS IQ.</p>
+    {canManage && <form className="panel crm-form" onSubmit={inviteMember}>
+      <h3><Mail size={17}/> Invite a teammate</h3>
+      <p className="module-description">Create a secure, one-time invitation link for an email address. Share it with the recipient; automatic email delivery is not configured yet.</p>
       <div className="planner-fields">
-        <input required value={userId} onChange={e => setUserId(e.target.value)} placeholder="Existing NEXUS IQ user ID" maxLength={128}/>
-        <select aria-label="New member role" value={newRole} onChange={e => setNewRole(e.target.value as "member" | "analyst" | "admin")}>
+        <input type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="teammate@example.com" maxLength={254}/>
+        <select aria-label="Invitation role" value={inviteRole} onChange={e => setInviteRole(e.target.value as "member" | "analyst" | "admin")}>
           <option value="member">Member — CRM and content</option>
           <option value="analyst">Analyst — read-only</option>
           {role === "owner" && <option value="admin">Admin — workspace management</option>}
         </select>
-        <button className="primary" disabled={busy || !userId.trim() || atLimit}><UserPlus size={15}/>{busy ? "Saving…" : "Add member"}</button>
+        <button className="primary" disabled={busy || !inviteEmail.trim() || atLimit}><UserPlus size={15}/>{busy ? "Creating…" : "Create invitation"}</button>
       </div>
-      {atLimit && <p className="crm-error">This workspace has reached its member limit. Upgrade the plan to add more people.</p>}
+      {createdInviteUrl && <div className="planner-fields">
+        <input aria-label="Invitation link" readOnly value={createdInviteUrl}/>
+        <button type="button" className="secondary" onClick={() => void copyInviteLink()}><Copy size={15}/>Copy link</button>
+      </div>}
+      {atLimit && <p className="crm-error">All member seats are used or reserved. Revoke an invitation or upgrade the plan to add someone.</p>}
     </form>}
+    {canManage && <><div className="section-head"><div><h2>Pending invitations</h2><p>{invitations.length} invitation(s) awaiting acceptance</p></div><button className="link" onClick={() => void refresh()}>↻ Refresh</button></div>
+    <div className="panel crm-list">
+      {invitations.map(invitation => <article className="content-row" key={invitation.id}>
+        <div className="module-card-icon"><Mail size={17}/></div>
+        <div className="crm-primary"><b>{invitation.email}</b><small>{invitation.role} · Expires {new Date(invitation.expires_at).toLocaleDateString()}</small></div>
+        <span className="workflow-status pending">pending</span>
+        <button className="crm-delete" disabled={busy} onClick={() => void revokeInvitation(invitation)} aria-label={"Revoke invitation for " + invitation.email}><Trash2 size={15}/></button>
+      </article>)}
+      {invitations.length === 0 && <div className="module-empty">No pending invitations.</div>}
+    </div></>}
     <div className="section-head"><div><h2>Workspace members</h2><p>{team ? team.member_count + " account(s) with access" : "Loading membership…"}</p></div><button className="link" onClick={() => void refresh()}>↻ Refresh</button></div>
     <div className="panel crm-list">
       {!team ? <div className="module-empty">Loading team members…</div> : team.data.map(member => {
