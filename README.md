@@ -17,7 +17,7 @@ NEXUS IQ is a multi-tenant business intelligence and marketing operations SaaS. 
 - **NEXUS IQ Copilot** — deterministic, data-grounded answers and recommendations; it is not currently powered by a generative model.
 - **Growth insights** — threshold-based observations derived from recorded workspace data, not forecasts.
 - **Workflow automation** — manual, lead-created and lead-status-changed triggers with audit-note and lead-status actions.
-- **Workspace administration** — configurable reporting currency, team membership and role-based permissions.
+- **Workspace administration** — configurable reporting currency, role-based permissions and secure email invitations. Invitees must accept using the same verified Neon Auth email; invitation links expire after seven days and can be revoked.
 - **Demo billing and entitlements** — persistent Starter, Growth and Scale plan selection, quotas and Growth Insights access. This is explicitly simulated; it does not collect payment details or charge customers.
 
 ## Subscription plans (demo)
@@ -37,7 +37,7 @@ The workspace owner counts toward the member quota. The API enforces quotas when
 - **Member** — CRM, campaign and content work.
 - **Analyst** — read-only analytics access.
 
-Role checks are enforced in the API for supported write operations. The current team screen adds existing account IDs; invitation emails and account discovery are not implemented.
+Role checks are enforced in the API for supported write operations. The team screen creates one-time invitation links tied to normalized email addresses. The API accepts invitations only when the signed Neon Auth JWT contains the matching `emailVerified: true` claim. Automatic SMTP delivery is not yet configured, so workspace admins copy and share invitation links manually.
 
 ## Technology stack
 
@@ -146,7 +146,7 @@ npm run build
 ## Current production-readiness gaps
 
 - Real payment provider, signed webhook processing and subscription lifecycle.
-- Production SMTP and account invitation delivery.
+- Production SMTP invitation delivery (current invitations are secure shareable links).
 - Social network publishing integrations.
 - Optional external generative AI integration.
 - Full browser, mobile and accessibility QA.
