@@ -10,9 +10,8 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = None
-database_url = get_settings().sqlalchemy_migration_url
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+database_url = get_settings().require_sqlalchemy_migration_url()
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:
