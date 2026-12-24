@@ -126,6 +126,14 @@ def create_workspace_invitation(
         {"org": str(organization_id), "email": payload.email},
     )
     _workspace_capacity(session, organization_id)
+    settings = get_settings()
+    # Read the workspace name while the transaction-local tenant RLS context is active.
+    organization_name = "your workspace"
+    if settings.email_delivery_enabled:
+        organization_name = session.execute(
+            text("SELECT name FROM organizations WHERE id=:org"),
+            {"org": str(organization_id)},
+        ).scalar_one_or_none() or organization_name
     token, token_hash = create_invitation_token()
     expires_at = datetime.now(UTC) + timedelta(days=INVITATION_LIFETIME_DAYS)
     try:
@@ -152,16 +160,11 @@ def create_workspace_invitation(
             status_code=409,
             detail="A pending invitation already exists for this email address.",
         ) from None
-    settings = get_settings()
     origin = (settings.frontend_url or settings.cors_origins[0]).rstrip("/")
     invitation_url = f"{origin}/?invite={token}"
     delivery = "share_link"
     message = "Copy and share the secure invitation link with the invited person."
     if settings.email_delivery_enabled:
-        organization_name = session.execute(
-            text("SELECT name FROM organizations WHERE id=:org"),
-            {"org": str(organization_id)},
-        ).scalar_one_or_none() or "your workspace"
         try:
             send_workspace_invitation(
                 api_key=settings.resend_api_key or "",
