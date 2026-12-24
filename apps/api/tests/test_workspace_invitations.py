@@ -42,8 +42,8 @@ def test_verified_invitation_email_is_normalized() -> None:
 def test_invitation_email_reads_workspace_name_before_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     from datetime import UTC, datetime
     from types import SimpleNamespace
-    from uuid import uuid4
     from unittest.mock import MagicMock
+    from uuid import uuid4
 
     from nexus_iq.api.routes import invitations
 
